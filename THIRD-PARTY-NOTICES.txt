@@ -1,0 +1,11 @@
+THIRD-PARTY NOTICES - 티켓팅 연습장 (ticketing-practice)
+
+This app uses no third-party libraries, fonts, images, sounds, or other
+third-party assets. All graphics (poster, seat map, captcha, QR-like picture)
+are drawn in code with HTML, CSS, SVG and Canvas.
+
+Fonts: system fonts already installed on the device are used
+(Pretendard, Malgun Gothic, Apple SD Gothic Neo, Noto Sans KR if present).
+No font files are bundled or downloaded.
+
+Created by gamtudyssam using AI.

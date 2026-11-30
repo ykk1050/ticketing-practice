@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>티켓팅 연습장</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- 예매 진행 중 위쪽 막대 -->
+<header id="flowbar" hidden>
+  <div class="fb-title"><b id="fb-event"></b><span class="fb-date" id="fb-date"></span></div>
+  <div class="fb-right">
+    <span class="fb-timer"><span id="tlabel">좌석 선택 시간</span> <b id="tval">10:00</b></span>
+    <button class="btn-quit" id="btn-quit">그만하기</button>
+  </div>
+</header>
+
+<main id="stage">
+
+<!-- 1. 상품 상세 -->
+<section class="page" id="p-home">
+  <div class="home-top"><span class="logo">TKT<small>연습</small></span><span class="home-note">실제 예매가 아닌 연습용 앱이에요</span></div>
+  <div class="home-wrap">
+    <div class="home-left">
+      <div class="poster"><div class="poster-card"><span>PRACTICE</span><b>CORE</b><em>in 가상 아레나</em></div></div>
+      <h1 id="h-title"></h1>
+      <div class="chips"><span>상품상세</span><span>가격</span><span>이용안내</span><span>취소 및 환불규정</span></div>
+      <div class="open-box"><small>일반 예매</small><b id="open-time">연습을 시작하면 오픈 시간이 정해져요</b></div>
+      <dl class="info">
+        <dt>장소</dt><dd>가상 아레나 제1전시장 1홀</dd>
+        <dt>기간</dt><dd>2027.01.16</dd>
+        <dt>시간</dt><dd>150분</dd>
+        <dt>연령</dt><dd>8세이상 관람가능</dd>
+        <dt>가격</dt><dd>VIP석 198,000원 · R석 165,000원</dd>
+      </dl>
+    </div>
+    <aside class="home-right">
+      <div class="card" id="book-card">
+        <h2 id="bk-title">오픈 예정</h2>
+        <p id="bk-desc">아래에서 연습을 설정하고 시작해 보세요.</p>
+        <div class="big-count" id="bk-count" hidden></div>
+        <button class="btn-primary" id="btn-book">예매하기</button>
+      </div>
+      <div class="card" id="setup-card">
+        <h3>연습 설정</h3>
+        <div class="set-row"><label>난이도</label>
+          <div class="seg" id="seg-diff">
+            <button data-v="easy">쉬움</button><button data-v="normal" class="on">보통</button><button data-v="hard">어려움</button>
+          </div></div>
+        <div class="set-row"><label>예매 매수</label>
+          <div class="seg" id="seg-count">
+            <button data-v="1">1매</button><button data-v="2" class="on">2매</button><button data-v="3">3매</button><button data-v="4">4매</button>
+          </div></div>
+        <div class="set-row"><label>오픈까지</label>
+          <div class="seg" id="seg-sec">
+            <button data-v="5" class="on">5초</button><button data-v="10">10초</button><button data-v="30">30초</button>
+          </div></div>
+        <p class="hint" id="diff-hint"></p>
+        <button class="btn-start" id="btn-start">연습 시작</button>
+        <button class="btn-ghost" id="btn-cancel" hidden>취소</button>
+        <p class="best" id="best"></p>
+      </div>
+    </aside>
+  </div>
+  <footer class="foot"><a href="credits.html" target="_blank" rel="noopener">출처와 라이선스</a><span>Created by gamtudyssam using AI · <span class="ver"></span></span></footer>
+</section>
+
+<!-- 대기열 -->
+<section class="page center" id="p-queue">
+  <div class="queue"><div class="spinner"></div><h2>접속 대기 중입니다</h2><p>내 앞에 <b id="q-n">0</b>명이 있어요</p><small>잠시만 기다려 주세요. 새로고침하지 마세요.</small></div>
+</section>
+
+<!-- 2. 좌석 선택 (캡차 · 구역 · 좌석 · 가격) -->
+<section class="page seatpage" id="p-seat">
+  <div class="maparea" id="maparea">
+    <div id="overview" class="overview"><div class="ov-inner"><svg id="map-svg" viewBox="110 160 610 550" role="group" aria-label="좌석 배치도"></svg>
+      <div class="legend"><span><i class="vip"></i>VIP석 198,000원</span><span><i class="rr"></i>R석 165,000원</span></div>
+      <p class="ov-hint">구역을 눌러 좌석을 확인하세요</p></div></div>
+    <div id="seatview" class="seatview" hidden>
+      <div class="sv-bar"><button class="btn-back" id="btn-sv-back">← 전체 좌석도</button><b id="sv-title"></b>
+        <span class="sv-zoom"><button id="z-out" aria-label="축소">−</button><button id="z-in" aria-label="확대">+</button></span></div>
+      <div class="sv-scroll"><div class="stage-bar">STAGE 방향</div><div id="grid" class="grid"></div></div>
+      <div class="sv-legend"><span><i class="s free"></i>선택 가능</span><span><i class="s taken"></i>선택 불가</span><span><i class="s mine"></i>내 좌석</span></div>
+    </div>
+  </div>
+  <aside class="panel">
+    <div id="panel-seats" class="pane">
+      <div class="pane-head"><b>선택 좌석 <em id="sel-n">0</em></b><button class="link" id="btn-clear">전체삭제</button></div>
+      <div class="pane-body" id="sel-list"><p class="empty">선택한 좌석이 없습니다.</p></div>
+      <button class="btn-primary" id="btn-seat-done" disabled>선택 완료</button>
+    </div>
+    <div id="panel-price" class="pane" hidden>
+      <div class="pane-head"><button class="btn-back2" id="btn-price-back" aria-label="뒤로">‹</button><b>가격 선택</b></div>
+      <div class="pane-body">
+        <div class="pr-top"><b id="pr-cls"></b><span id="pr-cnt"></span></div>
+        <small id="pr-seats"></small>
+        <div class="pr-box">
+          <div class="pr-row"><div><small>일반</small><b id="pr-n-price"></b></div><div class="stepper"><button data-t="n" data-d="-1">−</button><span id="pr-n">0</span><button data-t="n" data-d="1">+</button></div></div>
+          <div class="pr-row"><div><small>수험생할인(본인만)30%</small><b id="pr-s-price"></b></div><div class="stepper"><button data-t="s" data-d="-1">−</button><span id="pr-s">0</span><button data-t="s" data-d="1">+</button></div></div>
+        </div>
+      </div>
+      <div class="pr-total"><small>티켓 금액</small><b id="pr-total">0원</b></div>
+      <button class="btn-primary" id="btn-price-done" disabled>예매하기</button>
+    </div>
+  </aside>
+
+  <div class="modal" id="cap-modal" hidden>
+    <div class="modal-card">
+      <h2>화면의 문자를 입력해주세요</h2>
+      <p>문자 입력 인증 후 좌석을 선택할 수 있습니다</p>
+      <div class="cap-box"><canvas id="cap" width="176" height="58"></canvas><button class="cap-refresh" id="cap-refresh" aria-label="새로고침">↻</button></div>
+      <input id="cap-in" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" placeholder="화면의 문자를 입력해주세요 (대소문자 구분없음)">
+      <p class="cap-err" id="cap-err" hidden>문자가 일치하지 않아요. 다시 입력해 주세요.</p>
+      <button class="btn-primary" id="cap-ok" disabled>입력완료</button>
+    </div>
+  </div>
+</section>
+
+<!-- 3. 예매 정보 입력 -->
+<section class="page formpage" id="p-info">
+  <div class="form-wrap">
+    <h2 class="pg-title"><button class="btn-back2" id="btn-info-back" aria-label="뒤로">‹</button>예매 정보 입력</h2>
+    <h3 class="req">예매자 정보</h3>
+    <div class="frm"><label>예매자</label><input value="연습생" readonly>
+      <label>생년월일</label><input value="2010.01.01" readonly>
+      <label>이메일</label><input id="in-mail" value="practice@example.com" inputmode="email">
+      <label>휴대폰</label><input id="in-tel" value="010-0000-0000" inputmode="tel"></div>
+    <p class="hint">예매자 정보는 자동으로 입력되어 있어요. (연습용 가짜 정보)</p>
+    <hr>
+    <h3 class="req">티켓 수령 방법</h3>
+    <div class="opt-on">🚚 배송 (3,700)</div>
+    <ul class="blue-list"><li>예매 건당 각각 티켓이 발송됩니다. (묶음배송불가)</li><li>배송 받은 티켓을 분실 시 입장이 불가합니다.</li><li>배송 시작 시 주소 변경이 불가합니다.</li></ul>
+    <hr>
+    <h3 class="req">티켓 포장 방법</h3>
+    <div class="radios" id="pack">
+      <label><input type="radio" name="pk" value="1000"><span>스페셜 포장 화이트 (1,000)</span></label>
+      <label><input type="radio" name="pk" value="1000"><span>스페셜 포장 블루 (1,000)</span></label>
+      <label><input type="radio" name="pk" value="2000"><span>프리미엄 포장 블루 (2,000)</span></label>
+      <label><input type="radio" name="pk" value="0" checked><span>선택 안함</span></label>
+    </div>
+    <hr>
+    <h3 class="req">배송지</h3>
+    <div class="addr"><b>연습생</b><br>[00000] 가상시 연습구 티켓로 1<br>010-0000-0000</div>
+    <hr>
+    <h3>예매 유의사항</h3>
+    <ul class="gray-list"><li>예매 당일까지 무료취소 가능 상품입니다.</li></ul>
+    <hr>
+    <h3>약관 동의</h3>
+    <label class="chk all"><input type="checkbox" id="agree-all"><span>전체 동의</span></label>
+    <label class="chk"><input type="checkbox" class="ag"><span>(필수) 취소 규정 안내</span></label>
+    <label class="chk"><input type="checkbox" class="ag"><span>(필수) 티켓 이용정책 동의</span></label>
+    <button class="btn-primary wide" id="btn-info-done" disabled>예매 진행하기</button>
+  </div>
+</section>
+
+<!-- 4. 결제 준비 -->
+<section class="page readypage" id="p-ready">
+  <div class="ready-wrap">
+    <h2 class="pg-title">결제 준비</h2>
+    <div class="ready-grid">
+      <div>
+        <div class="card big">
+          <div class="rd-head"><div class="mini-poster">PRACTICE</div><div><small id="rd-date"></small><h3 id="rd-title"></h3><small>가상 아레나 제1전시장 1홀</small><br><small class="gr">수령 방법: 배송</small></div></div>
+          <hr>
+          <b id="rd-cls"></b>
+          <dl class="rd-dl"><dt>좌석정보</dt><dd id="rd-seats"></dd><dt>가격정보</dt><dd id="rd-prices"></dd></dl>
+        </div>
+        <div class="card big rows"><button class="rowbtn" data-toast="연습에서는 쿠폰을 쓰지 않아요">쿠폰 할인 <span>›</span></button><button class="rowbtn" data-toast="연습에서는 예매권을 쓰지 않아요">예매권 <span>›</span></button></div>
+      </div>
+      <div class="card big sum">
+        <h3>결제 금액</h3>
+        <div class="sum-row"><span>티켓금액</span><span id="sm-t"></span></div>
+        <div class="sum-row"><span>예매수수료</span><span id="sm-f"></span></div>
+        <div class="sum-row"><span>배송료</span><span id="sm-d"></span></div>
+        <div class="sum-row"><span>포장비</span><span id="sm-p"></span></div>
+        <hr>
+        <div class="sum-total"><span>총 결제 예상금액</span><b id="sm-all"></b></div>
+        <button class="btn-primary" id="btn-ready-go">결제하러 가기</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. 결제 수단 -->
+<section class="page readypage" id="p-pay">
+  <div class="ready-wrap">
+    <h2 class="pg-title">결제하기</h2>
+    <div class="ready-grid">
+      <div class="card big">
+        <h3>포인트</h3><div class="gbox">연습용 포인트는 사용할 수 없어요.</div>
+        <h3>결제 수단</h3>
+        <div class="pay-list" id="pay-list">
+          <label><input type="radio" name="pm" value="N"><span><i class="dot a"></i>연습 머니</span></label>
+          <label><input type="radio" name="pm" value="Q" checked><span><i class="dot b"></i>간편결제 (QR)</span></label>
+          <label><input type="radio" name="pm" value="P"><span><i class="dot c"></i>간편결제 (앱)</span></label>
+          <label><input type="radio" name="pm" value="X"><span>다른 결제 수단</span></label>
+        </div>
+      </div>
+      <div class="card big sum">
+        <h3>결제 금액</h3>
+        <div class="sum-row"><span>상품 금액</span><span class="pay-amt"></span></div>
+        <div class="sum-row"><span>포인트</span><span>0P</span></div>
+        <hr>
+        <div class="sum-total"><span>총 결제 금액</span><b class="pay-amt"></b></div>
+        <button class="btn-primary" id="btn-pay"><span class="pay-amt"></span> 결제하기</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. 가상 QR 결제 -->
+<section class="page center yellow" id="p-qr">
+  <div class="qr-card">
+    <h2>QR 결제 (연습)</h2>
+    <p>실제로는 휴대폰으로 스캔해서 결제해요.<br>연습에서는 아래 버튼을 누르면 결제가 끝나요.</p>
+    <canvas id="qr" width="180" height="180"></canvas>
+    <button class="btn-primary" id="btn-qr-done">휴대폰에서 결제 완료 (연습)</button>
+    <small>실제 결제는 일어나지 않아요.</small>
+  </div>
+</section>
+
+<!-- 결과 -->
+<section class="page center" id="p-result">
+  <div class="res-card">
+    <div class="res-emoji">🎉</div><h2>예매 성공!</h2>
+    <div class="res-total"><small>총 걸린 시간 (오픈 ~ 결제)</small><b id="rs-total"></b></div>
+    <div class="res-best" id="rs-best"></div>
+    <table class="res-tbl" id="rs-tbl"></table>
+    <div class="res-seat" id="rs-seat"></div>
+    <div class="res-btns"><button class="btn-primary" id="btn-again">다시 연습하기</button></div>
+  </div>
+</section>
+
+<!-- 실패 -->
+<section class="page center" id="p-fail">
+  <div class="res-card">
+    <div class="res-emoji">😢</div><h2 id="fail-title">예매 실패</h2><p id="fail-msg"></p>
+    <div class="res-btns"><button class="btn-primary" id="btn-retry">다시 연습하기</button></div>
+  </div>
+</section>
+
+</main>
+<div id="toast" role="status"></div>
+<script src="js/app.js"></script>
+</body>
+</html>

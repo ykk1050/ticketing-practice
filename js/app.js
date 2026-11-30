@@ -1,14 +1,14 @@
 'use strict';
-const VERSION = 'v1.004';
+const VERSION = 'v1.005';
 const EVENT = '2027 SAMPLE TOUR CONCERT 〈PRACTICE〉 in 가상 아레나';
 const DATES = { 1: { w: '금', t: '18:00', ap: '6:00 PM' }, 2: { w: '토', t: '17:00', ap: '5:00 PM' }, 3: { w: '일', t: '17:00', ap: '5:00 PM' } };
-const dateTxt = d => `27.01.${d}(${DATES[d].w}) ${DATES[d].ap}`;
+const dateTxt = d => `27.01.${String(d).padStart(2, "0")}(${DATES[d].w}) ${DATES[d].ap}`;
 const PRICE = { VIP: 198000, R: 165000 };
 const FEE = 5000, DELIV = 3700;
 const DIFF = {
-  easy:   { taken: .35, snipe: 1, queue: 800,  time: 1.5, noise: 15, label: '쉬움',   hint: '빈 좌석이 많고 대기·시간 제한이 넉넉해요.' },
-  normal: { taken: .60, snipe: 2, queue: 2000, time: 1,   noise: 40, label: '보통',   hint: '좌석이 점점 사라져요. 빠르게 고르세요!' },
-  hard:   { taken: .82, snipe: 4, queue: 4000, time: .6,  noise: 90, label: '어려움', hint: '좌석이 빠르게 사라지고 제한 시간이 짧아요.' }
+  easy:   { thr: .60, tick: 900, k: 4,  snipe: 1, queue: 800,  time: 1.5, noise: 15, label: '쉬움',   hint: '남은 좌석이 조금 더 있고, 천천히 사라져요.' },
+  normal: { thr: .52, tick: 500, k: 8,  snipe: 2, queue: 2000, time: 1,   noise: 40, label: '보통',   hint: '선예매 후 남은 자리뿐! 중앙부터 빠르게 사라져요.' },
+  hard:   { thr: .46, tick: 350, k: 14, snipe: 4, queue: 4000, time: .6,  noise: 90, label: '어려움', hint: '남은 자리가 아주 적고 순식간에 사라져요. 제한 시간도 짧아요.' }
 };
 
 const $ = s => document.querySelector(s);
@@ -58,7 +58,19 @@ function hash01(a, b, c) {
 }
 const exists = (sec, r, c) => hash01(sec, r, c) >= 0.03;
 const ALL = [];
-SECS.forEach(s => { for (let r = 1; r <= s.rows; r++) for (let c = 1; c <= s.cols; c++) if (exists(s.id, r, c)) ALL.push({ sec: s.id, r, c, id: `${s.id}-${r}-${c}` }); });
+SECS.forEach(s => {
+  const pts = s.pts.split(' ').map(q => q.split(',').map(Number));
+  const x0 = Math.min(...pts.map(q => q[0])), x1 = Math.max(...pts.map(q => q[0]));
+  const y0 = Math.min(...pts.map(q => q[1])), y1 = Math.max(...pts.map(q => q[1]));
+  const G = Math.min(1, Math.max(0, ((y0 + y1) / 2 - 250) / 447));      // 구역이 무대에서 얼마나 먼가 (0 가까움 ~ 1 멀리)
+  for (let r = 1; r <= s.rows; r++) for (let c = 1; c <= s.cols; c++) if (exists(s.id, r, c)) {
+    const rf = s.rows > 1 ? (r - 1) / (s.rows - 1) : 0;                   // 구역 안에서 앞줄 0 ~ 뒷줄 1
+    const x = x0 + (c - .5) / s.cols * (x1 - x0);
+    const d = Math.min(1, Math.abs(x - 414) / 290);                        // 중앙에서 얼마나 바깥인가
+    const gd = .5 * G + .5 * rf;
+    ALL.push({ sec: s.id, r, c, id: `${s.id}-${r}-${c}`, A: .45 * (1 - gd) + .55 * (1 - d) });
+  }
+});
 const seatLabel = s => `${s.sec}구역 ${s.r}열 ${s.c}번`;
 
 const FLOW = new URLSearchParams(location.search).get('flow') === '1';
@@ -190,23 +202,34 @@ function enterQueue() {
 
 /* ---------- 좌석 선택 ---------- */
 function initSeats() {
-  const base = DIFF[S.diff].taken;
+  // 선예매 뒤 남은 좌석: 앞줄·중앙은 거의 없고 뒷줄·바깥쪽만 남아 있다
+  const thr = DIFF[S.diff].thr;
+  S.free = [];
   ALL.forEach(a => {
-    const sec = SEC_BY[a.sec];
-    const p = Math.min(.93, base * (1.25 - .5 * a.r / sec.rows) * (a.c > 2 && a.c < sec.cols - 1 ? 1.05 : .9));
-    if (Math.random() < p) S.taken.add(a.id);
+    const A = a.A + (Math.random() - .5) * .12;
+    if (Math.random() < Math.min(.9, Math.max(0, (thr - A) * 2.4))) S.free.push(a); else S.taken.add(a.id);
   });
+  S.floor = Math.max(30, Math.round(S.free.length * .08));
+  // 인기 공연: 켜자마자 가장 좋은(중앙·앞) 좌석부터 빠르게 사라진다
+  const d = DIFF[S.diff];
   S.sn = setInterval(() => {
-    for (let i = 0; i < DIFF[S.diff].snipe; i++) {
-      const a = ALL[Math.floor(Math.random() * ALL.length)];
-      if (S.taken.has(a.id) || S.sel.some(x => x.id === a.id)) continue;
+    for (let i = 0; i < d.snipe && S.free.length > S.floor; i++) {
+      let best = -1;
+      for (let j = 0; j < d.k; j++) {
+        const idx = Math.floor(Math.random() * S.free.length), a = S.free[idx];
+        if (S.sel.some(x => x.id === a.id)) continue;
+        if (best < 0 || a.A > S.free[best].A) best = idx;
+      }
+      if (best < 0) continue;
+      const a = S.free[best];
+      S.free[best] = S.free[S.free.length - 1]; S.free.pop();
       S.taken.add(a.id);
       if (S.sec === a.sec && !$('#seatview').hidden) {
         const b = $(`#grid .s[data-id="${a.id}"]`);
         if (b) { b.classList.remove('free'); b.classList.add('taken'); b.setAttribute('aria-label', '선택 불가'); }
       }
     }
-  }, 800);
+  }, d.tick);
 }
 function enterSeat() {
   initSeats(); renderOverview(); $('#fb-date').textContent = dateTxt(S.date);
@@ -363,7 +386,7 @@ function infoDone() {
   S.T.info = performance.now();
   const L = S.sel.length, p = PRICE[SEC_BY[S.sel[0].sec].cls], t = ticketTotal(), pk = packFee() * 1;
   S.fee = FEE * L; S.pack = pk; S.total = t + S.fee + DELIV + pk;
-  $('#rd-date').textContent = `2027.01.${S.date}(${DATES[S.date].w}) 오후 ${DATES[S.date].ap.replace(' PM', '')}`; $('#rd-title').textContent = EVENT;
+  $('#rd-date').textContent = `2027.01.${String(S.date).padStart(2, "0")}(${DATES[S.date].w}) 오후 ${DATES[S.date].ap.replace(' PM', '')}`; $('#rd-title').textContent = EVENT;
   $('#rd-cls').textContent = SEC_BY[S.sel[0].sec].cls + '석 ' + L;
   $('#rd-seats').innerHTML = S.sel.map(seatLabel).join('<br>');
   const lines = []; if (S.pc.n) lines.push(...Array(S.pc.n).fill('일반 ' + won(p))); if (S.pc.s) lines.push(...Array(S.pc.s).fill('수험생할인 ' + won(Math.round(p * .7))));

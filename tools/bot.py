@@ -41,10 +41,14 @@ with sync_playwright() as p:
         pg.fill('#cap-in', cap.lower())
         pg.click('#cap-ok')
         pg.wait_for_selector('#cap-modal', state='hidden')
-        pg.click('.sec[data-id="2"]')
+        sec = pg.evaluate('SECS.map(s => [s.id, remain(s.id)]).sort((a, b) => b[1] - a[1])[0][0]')
+        print(name, 'free by section:', pg.evaluate('SECS.map(s => s.id + ":" + remain(s.id)).join(" ")'))
+        pg.click(f'.sec[data-id="{sec}"]')
         pg.wait_for_selector('#grid .s.free')
-        for _ in range(2):
-            pg.locator('#grid .s.free').first.click()
+        for _ in range(12):
+            if pg.evaluate('S.sel.length') >= 2:
+                break
+            pg.locator('#grid .s.free').last.click()
         pg.wait_for_function('!document.querySelector("#btn-seat-done").disabled')
         pg.click('#btn-seat-done')
         pg.click('.stepper button[data-t=n][data-d="1"]')

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>서버 시간 확인 · 티켓팅 연습장</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:#fff;color:#1d1d22;-webkit-user-select:none;user-select:none;touch-action:manipulation;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.top{background:#ffe68a;padding:16px 20px;display:flex;align-items:center;gap:14px}
+.clk{width:48px;height:48px;border-radius:50%;background:#111;flex:none;position:relative}
+.clk::before,.clk::after{content:"";position:absolute;background:#fff;left:50%;top:50%;transform-origin:50% 100%}
+.clk::before{width:3px;height:16px;margin-left:-1.5px;margin-top:-16px}
+.clk::after{width:3px;height:12px;margin-left:-1.5px;margin-top:-12px;transform:rotate(90deg);transform-origin:50% 100%}
+.url{flex:1;min-height:48px;display:flex;align-items:center;padding:0 14px;border:2px solid #111;border-radius:10px;background:#fff;font-size:18px;font-weight:700}
+main{padding:22px 24px;max-width:760px;margin:0 auto}
+.lead{font-size:18px;margin:0 0 8px}.lead b{font-size:20px}
+.big{font-size:clamp(26px,5.6vw,46px);font-weight:800;color:#0a9bf5;letter-spacing:-1px;white-space:nowrap;margin:6px 0 10px;font-variant-numeric:tabular-nums;line-height:1.15}
+.sub{font-size:13px;color:#555;margin:0 0 18px}
+.opts{display:flex;flex-wrap:wrap;gap:6px 18px}
+.opts label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
+.opts input{width:22px;height:22px;accent-color:#3d4dff}
+.red{color:#e5484d}
+.open{margin-top:14px;padding:12px 14px;background:#f6f7ff;border-radius:10px;font-size:14px}
+.note{margin-top:22px;font-size:12px;color:#888}
+</style></head><body>
+<div class="top"><div class="clk"></div><div class="url">연습 티켓 (가상 사이트)</div></div>
+<main>
+  <p class="lead"><b>가상 아레나 티켓 사이트</b>의 서버시간은 . . .</p>
+  <div class="big" id="t">-</div>
+  <p class="sub">연습용 가짜 시계예요. 오늘 20시 00분 00초가 되면 예매가 열려요.</p>
+  <div class="opts">
+    <label><input type="checkbox" id="ms">밀리초 보기</label>
+    <label><input type="checkbox" id="nodate">날짜 제거</label>
+    <label><input type="checkbox" id="red" checked>빨간색 강조 (20시 직전)</label>
+  </div>
+  <div class="open">예매 오픈 시각: <b>오늘 20:00:00</b></div>
+  <p class="note">이 창은 연습을 시작할 때 자동으로 열려요. 닫아도 연습은 계속돼요.</p>
+</main>
+<script>
+(function(){
+  var q = new URLSearchParams(location.search), openAt = +q.get('t') || Date.now();
+  var t = document.getElementById('t'), ms = document.getElementById('ms'), nd = document.getElementById('nodate'), rd = document.getElementById('red');
+  var p = function(n, w){ return String(n).padStart(w || 2, '0'); };
+  function tick(){
+    // 가짜 시계: 오픈 시각(openAt)이 곧 20:00:00
+    var left = openAt - Date.now(), v = 20 * 3600000 - left;
+    var day = new Date(), total = Math.floor(v), h = Math.floor(total / 3600000) % 24, m = Math.floor(total / 60000) % 60, s = Math.floor(total / 1000) % 60, f = ((total % 1000) + 1000) % 1000;
+    var date = day.getFullYear() + '년 ' + (day.getMonth() + 1) + '월 ' + day.getDate() + '일 ';
+    var str = (nd.checked ? '' : date) + h + '시 ' + m + '분 ' + s + '초' + (ms.checked ? ' ' + p(f, 3) : '');
+    t.textContent = str;
+    t.classList.toggle('red', rd.checked && left <= 5000 && left > -3000);
+  }
+  tick(); setInterval(tick, 50);
+})();
+</script>
+</body></html>

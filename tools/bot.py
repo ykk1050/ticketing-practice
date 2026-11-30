@@ -1,10 +1,12 @@
-# 전체 흐름 점검: python -I bot.py  (playtest venv 사용)
-import sys, threading, http.server, socketserver, functools, os
+# 전체 흐름 점검: python -I tools/bot.py  (playtest venv 사용, Edge)
+import threading, http.server, socketserver, functools, os
 from playwright.sync_api import sync_playwright
+
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 H = functools.partial(http.server.SimpleHTTPRequestHandler, directory=root)
 H.log_message = lambda *a, **k: None
-srv = socketserver.TCPServer(('127.0.0.1', 0), H); port = srv.server_address[1]
+srv = socketserver.TCPServer(('127.0.0.1', 0), H)
+port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 errs = []
 with sync_playwright() as p:
@@ -13,30 +15,50 @@ with sync_playwright() as p:
         pg = b.new_page(viewport={'width': w, 'height': h}, has_touch=True)
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto(f'http://127.0.0.1:{port}/index.html')
-        pg.click('#seg-diff button[data-v=easy]'); pg.click('#btn-start')
-        with pg.expect_popup() as pop: pg.click('#btn-book')
-        home = pg; pg = pop.value; pg.on('pageerror', lambda e: errs.append(str(e)))
-        pg.wait_for_selector('#p-wait.on'); pg.screenshot(path=f'{root}/tools/shot_{name}_0wait.png')
-        pg.wait_for_selector('#btn-wait.go', timeout=9000); pg.click('#btn-wait')
-        pg.wait_for_selector('#p-date.on', timeout=9000); pg.click('.cal-d[data-d="2"]'); pg.screenshot(path=f'{root}/tools/shot_{name}_0date.png'); pg.click('#btn-date-go')
+        pg.click('#seg-diff button[data-v=easy]')
+        with pg.expect_popup() as clk:
+            pg.click('#btn-start')
+        clock = clk.value
+        clock.wait_for_selector('#t')
+        print(name, 'clock:', clock.inner_text('#t'))
+        # 오픈 전에는 눌러도 아무 반응이 없어야 한다
+        pg.click('#btn-book')
+        assert pg.locator('#p-home.on').count() == 1
+        assert pg.locator('#btn-book.go').count() == 0
+        pg.wait_for_selector('#btn-book.go', timeout=9000)
+        print(name, 'clock at open:', clock.inner_text('#t'))
+        with pg.expect_popup() as pop:
+            pg.click('#btn-book')
+        home = pg
+        pg = pop.value
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.wait_for_selector('#p-date.on', timeout=9000)
+        pg.click('.cal-d[data-d="2"]')
+        pg.screenshot(path=f'{root}/tools/shot_{name}_0date.png')
+        pg.click('#btn-date-go')
         pg.wait_for_selector('#cap-modal:not([hidden])', timeout=9000)
         cap = pg.evaluate('capText')
-        pg.fill('#cap-in', cap.lower()); pg.click('#cap-ok')
+        pg.fill('#cap-in', cap.lower())
+        pg.click('#cap-ok')
         pg.wait_for_selector('#cap-modal', state='hidden')
-        pg.screenshot(path=f'{root}/tools/shot_{name}_1map.png')
-        pg.click('.sec[data-id="2"]'); pg.wait_for_selector('#grid .s.free')
-        pg.screenshot(path=f'{root}/tools/shot_{name}_2seats.png')
-        for _ in range(2): pg.locator('#grid .s.free').first.click()
-        pg.wait_for_function('!document.querySelector("#btn-seat-done").disabled'); pg.click('#btn-seat-done')
-        pg.click('#pr-n ~ button' if False else '.stepper button[data-t=n][data-d="1"]')
+        pg.click('.sec[data-id="2"]')
+        pg.wait_for_selector('#grid .s.free')
+        for _ in range(2):
+            pg.locator('#grid .s.free').first.click()
+        pg.wait_for_function('!document.querySelector("#btn-seat-done").disabled')
+        pg.click('#btn-seat-done')
         pg.click('.stepper button[data-t=n][data-d="1"]')
-        pg.screenshot(path=f'{root}/tools/shot_{name}_3price.png')
+        pg.click('.stepper button[data-t=n][data-d="1"]')
         pg.click('#btn-price-done')
-        pg.check('#agree-all'); pg.screenshot(path=f'{root}/tools/shot_{name}_4info.png', full_page=True)
-        pg.click('#btn-info-done'); pg.screenshot(path=f'{root}/tools/shot_{name}_5ready.png')
-        pg.click('#btn-ready-go'); pg.click('#btn-pay'); pg.click('#btn-qr-done')
-        pg.wait_for_selector('#p-result.on'); pg.screenshot(path=f'{root}/tools/shot_{name}_6result.png')
-        t = pg.inner_text('#rs-total'); pg.click('#btn-again'); home.wait_for_selector('#btn-start:not([hidden])', timeout=5000)
+        pg.check('#agree-all')
+        pg.click('#btn-info-done')
+        pg.click('#btn-ready-go')
+        pg.click('#btn-pay')
+        pg.click('#btn-qr-done')
+        pg.wait_for_selector('#p-result.on')
+        t = pg.inner_text('#rs-total')
+        pg.click('#btn-again')
+        home.wait_for_selector('#btn-start:not([hidden])', timeout=5000)
         print(name, 'OK', t)
     b.close()
 print('errors:', errs)

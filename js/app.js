@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v1.000';
+const VERSION = 'v1.001';
 const EVENT = '2027 SAMPLE TOUR CONCERT 〈PRACTICE〉 in 가상 아레나';
 const DATE_TXT = '27.01.16(토) 6:00 PM';
 const PRICE = { VIP: 198000, R: 165000 };
@@ -60,6 +60,7 @@ const ALL = [];
 SECS.forEach(s => { for (let r = 1; r <= s.rows; r++) for (let c = 1; c <= s.cols; c++) if (exists(s.id, r, c)) ALL.push({ sec: s.id, r, c, id: `${s.id}-${r}-${c}` }); });
 const seatLabel = s => `${s.sec}구역 ${s.r}열 ${s.c}번`;
 
+const FLOW = new URLSearchParams(location.search).get('flow') === '1';
 /* ---------- 상태 ---------- */
 let S = {};
 function resetState() {
@@ -88,7 +89,7 @@ function renderHome() {
 function goHome() {
   resetState();
   $('#bk-title').textContent = '오픈 예정'; $('#bk-desc').textContent = '아래에서 연습을 설정하고 시작해 보세요.';
-  $('#bk-count').hidden = true; $('#btn-start').hidden = false; $('#btn-cancel').hidden = true;
+  $('#btn-start').hidden = false; $('#btn-cancel').hidden = true;
   $('#open-time').textContent = '연습을 시작하면 오픈 시간이 정해져요';
   $('#setup-card').style.opacity = 1; $('#setup-card').style.pointerEvents = '';
   renderHome(); show('p-home');
@@ -100,33 +101,47 @@ function seg(sel, key, num) {
   });
 }
 function startPractice() {
-  S.openAt = Date.now() + S.openSec * 1000; S.opened = false;
+  S.openAt = Date.now() + S.openSec * 1000;
   $('#btn-start').hidden = true; $('#btn-cancel').hidden = false;
   $('#setup-card').style.opacity = .55; $('#setup-card').style.pointerEvents = 'none';
-  $('#btn-cancel').parentElement.style.pointerEvents = 'auto';
   $('#btn-cancel').style.pointerEvents = 'auto';
   const d = new Date(S.openAt), p = n => String(n).padStart(2, '0');
   $('#open-time').textContent = `오늘 ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-  $('#bk-desc').textContent = '공지된 일정에 맞춰 예매를 시작할 수 있어요.';
-  $('#bk-count').hidden = false;
+  $('#bk-desc').textContent = '공지된 일정에 맞춰 예매를 시작할 수 있어요. 예매하기를 누르면 새 창이 열려요.';
+}
+/* 예매하기 → 새 창(대기 화면)에서 같은 앱을 예매 모드로 연다 */
+function onBook() {
+  if (!S.openAt) return toast('먼저 아래에서 “연습 시작”을 눌러 주세요');
+  const url = `index.html?flow=1&d=${S.diff}&n=${S.count}&t=${S.openAt}`;
+  if (S.win && !S.win.closed) { S.win.focus(); return; }
+  S.win = window.open(url, 'tkp_booking', 'popup,width=1100,height=800');
+  if (!S.win) { location.href = url; return; }   // 새 창이 막히면 같은 창에서 연다
+  clearInterval(S.cd);
+  S.cd = setInterval(() => { if (S.win.closed) { clearInterval(S.cd); goHome(); } }, 500);
+}
+/* 새 창 안: 대기 화면 */
+function enterWait() {
+  document.title = '예매 대기 · 티켓팅 연습장';
+  $('#w-title').textContent = EVENT;
+  show('p-wait');
   const tick = () => {
     const ms = S.openAt - Date.now();
-    if (ms > 0) { $('#bk-count').textContent = `오픈까지 ${(ms / 1000).toFixed(1)}초`; return; }
-    if (!S.opened) {
-      S.opened = true; S.T.open = performance.now();
-      $('#bk-title').textContent = '지금 예매하세요!';
-      $('#bk-count').textContent = 'OPEN'; $('#bk-desc').textContent = '예매하기를 눌러 주세요!';
-      $('#btn-book').classList.add('go');
+    if (ms > 0) {
+      const s = Math.ceil(ms / 1000);
+      $('#w-time').innerHTML = `남은시간 <b>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b>`;
+      return;
     }
+    clearInterval(S.cd);
+    S.T.open = performance.now() - Math.max(0, Date.now() - S.openAt);
+    $('#w-time').hidden = true; $('#btn-wait').hidden = false; $('#w-head').textContent = '지금 예매하세요!';
+    $('#btn-wait').classList.add('go');
   };
   tick(); S.cd = setInterval(tick, 100);
 }
-function onBook() {
-  if (!S.openAt) return toast('먼저 아래에서 “연습 시작”을 눌러 주세요');
-  if (!S.opened) return toast('아직 오픈 전이에요. 조금만 기다려요!');
-  clearInterval(S.cd);
-  S.T.click = performance.now();
-  enterQueue();
+function onWaitGo() { S.T.click = performance.now(); enterQueue(); }
+function exitFlow() {
+  if (window.opener) { window.close(); setTimeout(() => { location.href = 'index.html'; }, 300); }
+  else location.href = 'index.html';
 }
 
 /* ---------- 대기열 ---------- */
@@ -367,13 +382,16 @@ function complete() {
 /* ---------- 연결 ---------- */
 function init() {
   $$('.ver').forEach(e => e.textContent = VERSION);
-  resetState(); renderHome(); show('p-home');
+  resetState(); renderHome();
+  if (FLOW) { const q = new URLSearchParams(location.search); S.diff = DIFF[q.get('d')] ? q.get('d') : 'normal'; S.count = Math.min(4, Math.max(1, +q.get('n') || 2)); S.openAt = +q.get('t') || Date.now(); enterWait(); }
+  else show('p-home');
   seg('#seg-diff', 'diff', false); seg('#seg-count', 'count', true); seg('#seg-sec', 'openSec', true);
   $('#btn-start').onclick = startPractice;
   $('#btn-cancel').onclick = goHome;
   $('#btn-book').onclick = onBook;
-  $('#btn-quit').onclick = () => { if (confirm('연습을 그만할까요?')) goHome(); };
-  $('#btn-again').onclick = goHome; $('#btn-retry').onclick = goHome;
+  $('#btn-quit').onclick = () => { if (confirm('연습을 그만할까요?')) FLOW ? exitFlow() : goHome(); };
+  $('#btn-again').onclick = () => FLOW ? exitFlow() : goHome(); $('#btn-retry').onclick = $('#btn-again').onclick;
+  $('#btn-wait').onclick = onWaitGo;
   $('#map-svg').addEventListener('click', e => { const g = e.target.closest('.sec'); if (g) openSection(g.dataset.id); });
   $('#btn-sv-back').onclick = () => { $('#seatview').hidden = true; $('#overview').hidden = false; S.sec = null; renderOverview(); };
   $('#z-in').onclick = () => { S.zoom = Math.min(60, S.zoom + 8); renderGrid(); };

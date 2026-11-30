@@ -1,14 +1,14 @@
 'use strict';
-const VERSION = 'v1.005';
+const VERSION = 'v1.006';
 const EVENT = '2027 SAMPLE TOUR CONCERT 〈PRACTICE〉 in 가상 아레나';
 const DATES = { 1: { w: '금', t: '18:00', ap: '6:00 PM' }, 2: { w: '토', t: '17:00', ap: '5:00 PM' }, 3: { w: '일', t: '17:00', ap: '5:00 PM' } };
 const dateTxt = d => `27.01.${String(d).padStart(2, "0")}(${DATES[d].w}) ${DATES[d].ap}`;
 const PRICE = { VIP: 198000, R: 165000 };
 const FEE = 5000, DELIV = 3700;
 const DIFF = {
-  easy:   { thr: .60, tick: 900, k: 4,  snipe: 1, queue: 800,  time: 1.5, noise: 15, label: '쉬움',   hint: '남은 좌석이 조금 더 있고, 천천히 사라져요.' },
-  normal: { thr: .52, tick: 500, k: 8,  snipe: 2, queue: 2000, time: 1,   noise: 40, label: '보통',   hint: '선예매 후 남은 자리뿐! 중앙부터 빠르게 사라져요.' },
-  hard:   { thr: .46, tick: 350, k: 14, snipe: 4, queue: 4000, time: .6,  noise: 90, label: '어려움', hint: '남은 자리가 아주 적고 순식간에 사라져요. 제한 시간도 짧아요.' }
+  easy:   { thr: .60, rate: .8, queue: 800,  time: 1.5, noise: 15, label: '쉬움',   hint: '남은 좌석이 조금 더 있고, 아주 천천히 사라져요.' },
+  normal: { thr: .52, rate: 1.6, queue: 2000, time: 1,   noise: 40, label: '보통',   hint: '선예매 후 남은 자리뿐! 오픈 직후부터 중앙 자리가 조금씩 사라져요.' },
+  hard:   { thr: .46, rate: 3.2, queue: 4000, time: .6,  noise: 90, label: '어려움', hint: '남은 자리가 아주 적고 꾸준히 빨리 사라져요. 제한 시간도 짧아요.' }
 };
 
 const $ = s => document.querySelector(s);
@@ -203,33 +203,36 @@ function enterQueue() {
 /* ---------- 좌석 선택 ---------- */
 function initSeats() {
   // 선예매 뒤 남은 좌석: 앞줄·중앙은 거의 없고 뒷줄·바깥쪽만 남아 있다
-  const thr = DIFF[S.diff].thr;
-  S.free = [];
+  const d = DIFF[S.diff];
+  const free = [];
+  S.cnt = {};
+  SECS.forEach(x => { S.cnt[x.id] = 0; });
   ALL.forEach(a => {
     const A = a.A + (Math.random() - .5) * .12;
-    if (Math.random() < Math.min(.9, Math.max(0, (thr - A) * 2.4))) S.free.push(a); else S.taken.add(a.id);
+    if (Math.random() < Math.min(.9, Math.max(0, (d.thr - A) * 2.4))) { free.push({ a, key: a.A + (Math.random() - .5) * .16 }); S.cnt[a.sec]++; }
+    else S.taken.add(a.id);
   });
-  S.floor = Math.max(30, Math.round(S.free.length * .08));
-  // 인기 공연: 켜자마자 가장 좋은(중앙·앞) 좌석부터 빠르게 사라진다
+  // 오픈 시각부터 좋은 자리(앞·중앙)가 서서히 한 자리씩 팔려 나간다
+  S.order = free.sort((x, y) => y.key - x.key).map(x => x.a);
+  S.sold = 0;
+  S.floor = Math.max(30, Math.round(S.order.length * .08));
+  sellDown();                     // 대기열·날짜 선택에 걸린 시간만큼 이미 팔렸다
+  S.sn = setInterval(sellDown, 250);
+}
+function sellDown() {
   const d = DIFF[S.diff];
-  S.sn = setInterval(() => {
-    for (let i = 0; i < d.snipe && S.free.length > S.floor; i++) {
-      let best = -1;
-      for (let j = 0; j < d.k; j++) {
-        const idx = Math.floor(Math.random() * S.free.length), a = S.free[idx];
-        if (S.sel.some(x => x.id === a.id)) continue;
-        if (best < 0 || a.A > S.free[best].A) best = idx;
-      }
-      if (best < 0) continue;
-      const a = S.free[best];
-      S.free[best] = S.free[S.free.length - 1]; S.free.pop();
-      S.taken.add(a.id);
-      if (S.sec === a.sec && !$('#seatview').hidden) {
-        const b = $(`#grid .s[data-id="${a.id}"]`);
-        if (b) { b.classList.remove('free'); b.classList.add('taken'); b.setAttribute('aria-label', '선택 불가'); }
-      }
+  const elapsed = Math.max(0, (Date.now() - S.openAt) / 1000);
+  const target = Math.min(S.order.length - S.floor, Math.floor(elapsed * d.rate));
+  while (S.sold < target) {
+    const a = S.order[S.sold++];
+    if (S.sel.some(x => x.id === a.id)) continue;      // 내가 잡은 좌석은 지켜진다
+    S.taken.add(a.id); S.cnt[a.sec]--;
+    if (S.sec === a.sec && !$('#seatview').hidden) {
+      const b = $(`#grid .s[data-id="${a.id}"]`);
+      if (b) { b.classList.remove('free'); b.classList.add('taken'); b.setAttribute('aria-label', '선택 불가'); }
     }
-  }, d.tick);
+  }
+  $$('#map-svg .sec').forEach(g => g.classList.toggle('sold', S.cnt[g.dataset.id] === 0));
 }
 function enterSeat() {
   initSeats(); renderOverview(); $('#fb-date').textContent = dateTxt(S.date);
@@ -242,7 +245,7 @@ function enterSeat() {
   S.T.capStart = performance.now();
   setTimeout(() => $('#cap-in').focus(), 50);
 }
-function remain(id) { return ALL.filter(a => a.sec === id && !S.taken.has(a.id)).length; }
+function remain(id) { return S.cnt[id]; }
 function renderOverview() {
   let h = `<polygon class="deco" points="277,170 562,170 562,228 277,228" rx="8"/><text class="deco-t" x="419" y="199">STAGE</text>
   <polygon class="deco" points="358,228 418,228 418,302 358,302"/><polygon class="deco" points="410,228 430,228 430,302 410,302"/>

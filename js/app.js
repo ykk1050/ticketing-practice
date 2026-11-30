@@ -1,7 +1,7 @@
 'use strict';
-const VERSION = 'v1.002';
+const VERSION = 'v1.003';
 const EVENT = '2027 SAMPLE TOUR CONCERT 〈PRACTICE〉 in 가상 아레나';
-const DATES = { 15: { w: '금', t: '19:00', ap: '7:00 PM' }, 16: { w: '토', t: '18:00', ap: '6:00 PM' }, 17: { w: '일', t: '17:00', ap: '5:00 PM' } };
+const DATES = { 1: { w: '금', t: '18:00', ap: '6:00 PM' }, 2: { w: '토', t: '17:00', ap: '5:00 PM' }, 3: { w: '일', t: '17:00', ap: '5:00 PM' } };
 const dateTxt = d => `27.01.${d}(${DATES[d].w}) ${DATES[d].ap}`;
 const PRICE = { VIP: 198000, R: 165000 };
 const FEE = 5000, DELIV = 3700;
@@ -66,7 +66,7 @@ const FLOW = new URLSearchParams(location.search).get('flow') === '1';
 let S = {};
 function resetState() {
   clearInterval(S.tm); clearInterval(S.sn); clearInterval(S.cd); clearTimeout(S.qt);
-  S = { diff: S.diff || 'normal', count: S.count || 2, want: S.want || 16, date: null, openSec: S.openSec || 5, taken: new Set(), sel: [], pc: { n: 0, s: 0 }, T: {}, sec: null, zoom: 40 };
+  S = { diff: S.diff || 'normal', count: S.count || 2, want: S.want || 2, date: null, openSec: S.openSec || 5, taken: new Set(), sel: [], pc: { n: 0, s: 0 }, T: {}, sec: null, zoom: 40 };
 }
 function show(id) {
   $$('.page').forEach(p => p.classList.remove('on'));
@@ -117,7 +117,7 @@ function onBook() {
   const url = `index.html?flow=1&d=${S.diff}&n=${S.count}&w=${S.want}&t=${S.openAt}`;
   if (S.win && !S.win.closed) { S.win.focus(); return; }
   S.win = window.open(url, 'tkp_booking', 'popup,width=1100,height=800');
-  if (!S.win) { location.href = url; return; }   // 새 창이 막히면 같은 창에서 연다
+  if (!S.win) { location.href = url + '&nw=1'; return; }   // 새 창이 막히면 같은 창에서 연다
   clearInterval(S.cd);
   S.cd = setInterval(() => { if (S.win.closed) { clearInterval(S.cd); goHome(); } }, 500);
 }
@@ -140,7 +140,7 @@ function enterWait() {
   };
   tick(); S.cd = setInterval(tick, 100);
 }
-function onWaitGo() { S.T.click = performance.now(); S.date = null; renderCal(); show('p-date'); }
+function onWaitGo() { S.T.click = performance.now(); enterQueue(); }
 /* 날짜·회차 선택 (달력) */
 function renderCal() {
   const first = new Date(2027, 0, 1).getDay(); let h = '';
@@ -158,7 +158,7 @@ function renderCal() {
 }
 function dateGo() {
   if (!S.date) return;
-  S.T.date = performance.now(); enterQueue();
+  S.T.date = performance.now(); enterSeat();
 }
 function exitFlow() {
   if (window.opener) { window.close(); setTimeout(() => { location.href = 'index.html'; }, 300); }
@@ -173,7 +173,7 @@ function enterQueue() {
   const start = Date.now();
   const step = () => {
     const left = d.queue - (Date.now() - start);
-    if (left <= 0) { S.T.queue = performance.now(); return enterSeat(); }
+    if (left <= 0) { S.T.queue = performance.now(); S.date = null; renderCal(); return show('p-date'); }
     n = Math.max(0, Math.round(n * .7 - 1)); $('#q-n').textContent = n;
     S.qt = setTimeout(step, 350);
   };
@@ -391,7 +391,7 @@ function complete() {
   $('#rs-total').textContent = total.toFixed(2) + '초';
   $('#rs-best').textContent = isBest ? '🏆 새 최고 기록!' : `최고 기록 ${old.toFixed(2)}초`;
   $('#rs-tbl').innerHTML = [
-    ['예매하기 누르기 (오픈 후)', sec(T.open, T.click)], ['날짜 선택', sec(T.click, T.date)], ['대기열 통과', sec(T.date, T.queue)], ['보안문자 입력', sec(T.capStart, T.cap)],
+    ['예매하기 누르기 (오픈 후)', sec(T.open, T.click)], ['대기열 통과', sec(T.click, T.queue)], ['날짜 선택', sec(T.queue, T.date)], ['보안문자 입력', sec(T.capStart, T.cap)],
     ['좌석 고르기', sec(T.cap, T.seat)], ['가격 선택', sec(T.seat, T.price)], ['정보 입력·약관', sec(T.price, T.info)], ['결제', sec(T.info, T.pay)]
   ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
   const sel = S.sel, cls = SEC_BY[sel[0].sec].cls;
@@ -404,7 +404,7 @@ function complete() {
 function init() {
   $$('.ver').forEach(e => e.textContent = VERSION);
   resetState(); renderHome();
-  if (FLOW) { const q = new URLSearchParams(location.search); S.diff = DIFF[q.get('d')] ? q.get('d') : 'normal'; S.count = Math.min(4, Math.max(1, +q.get('n') || 2)); S.want = DATES[+q.get('w')] ? +q.get('w') : 16; S.openAt = +q.get('t') || Date.now(); enterWait(); }
+  if (FLOW) { const q = new URLSearchParams(location.search); S.diff = DIFF[q.get('d')] ? q.get('d') : 'normal'; S.count = Math.min(4, Math.max(1, +q.get('n') || 2)); S.want = DATES[+q.get('w')] ? +q.get('w') : 2; S.openAt = +q.get('t') || Date.now(); enterWait(); if (q.get('nw')) setTimeout(() => toast('새 창이 막혀서 이 창에서 열렸어요. 주소창 옆에서 팝업을 허용하면 새 창으로 열려요.'), 400); }
   else show('p-home');
   seg('#seg-diff', 'diff', false); seg('#seg-count', 'count', true); seg('#seg-sec', 'openSec', true); seg('#seg-date', 'want', true);
   $('#cal-grid').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { S.date = +b.dataset.d; renderCal(); } });

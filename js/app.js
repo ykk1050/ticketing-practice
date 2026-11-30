@@ -1,7 +1,8 @@
 'use strict';
-const VERSION = 'v1.001';
+const VERSION = 'v1.002';
 const EVENT = '2027 SAMPLE TOUR CONCERT 〈PRACTICE〉 in 가상 아레나';
-const DATE_TXT = '27.01.16(토) 6:00 PM';
+const DATES = { 15: { w: '금', t: '19:00', ap: '7:00 PM' }, 16: { w: '토', t: '18:00', ap: '6:00 PM' }, 17: { w: '일', t: '17:00', ap: '5:00 PM' } };
+const dateTxt = d => `27.01.${d}(${DATES[d].w}) ${DATES[d].ap}`;
 const PRICE = { VIP: 198000, R: 165000 };
 const FEE = 5000, DELIV = 3700;
 const DIFF = {
@@ -65,7 +66,7 @@ const FLOW = new URLSearchParams(location.search).get('flow') === '1';
 let S = {};
 function resetState() {
   clearInterval(S.tm); clearInterval(S.sn); clearInterval(S.cd); clearTimeout(S.qt);
-  S = { diff: S.diff || 'normal', count: S.count || 2, openSec: S.openSec || 5, taken: new Set(), sel: [], pc: { n: 0, s: 0 }, T: {}, sec: null, zoom: 40 };
+  S = { diff: S.diff || 'normal', count: S.count || 2, want: S.want || 16, date: null, openSec: S.openSec || 5, taken: new Set(), sel: [], pc: { n: 0, s: 0 }, T: {}, sec: null, zoom: 40 };
 }
 function show(id) {
   $$('.page').forEach(p => p.classList.remove('on'));
@@ -78,12 +79,13 @@ function show(id) {
 function bestKey() { return 'tkp_best_' + S.diff; }
 function renderHome() {
   $('#h-title').textContent = EVENT;
-  $('#fb-event').textContent = EVENT; $('#fb-date').textContent = DATE_TXT;
+  $('#fb-event').textContent = EVENT;
   $('#diff-hint').textContent = DIFF[S.diff].hint;
   const b = store.get(bestKey());
   $('#best').textContent = b ? `${DIFF[S.diff].label} 최고 기록: ${(+b).toFixed(2)}초` : `${DIFF[S.diff].label} 최고 기록이 아직 없어요`;
   $$('#seg-diff button').forEach(x => x.classList.toggle('on', x.dataset.v === S.diff));
   $$('#seg-count button').forEach(x => x.classList.toggle('on', +x.dataset.v === S.count));
+  $$('#seg-date button').forEach(x => x.classList.toggle('on', +x.dataset.v === S.want));
   $$('#seg-sec button').forEach(x => x.classList.toggle('on', +x.dataset.v === S.openSec));
 }
 function goHome() {
@@ -112,7 +114,7 @@ function startPractice() {
 /* 예매하기 → 새 창(대기 화면)에서 같은 앱을 예매 모드로 연다 */
 function onBook() {
   if (!S.openAt) return toast('먼저 아래에서 “연습 시작”을 눌러 주세요');
-  const url = `index.html?flow=1&d=${S.diff}&n=${S.count}&t=${S.openAt}`;
+  const url = `index.html?flow=1&d=${S.diff}&n=${S.count}&w=${S.want}&t=${S.openAt}`;
   if (S.win && !S.win.closed) { S.win.focus(); return; }
   S.win = window.open(url, 'tkp_booking', 'popup,width=1100,height=800');
   if (!S.win) { location.href = url; return; }   // 새 창이 막히면 같은 창에서 연다
@@ -138,7 +140,26 @@ function enterWait() {
   };
   tick(); S.cd = setInterval(tick, 100);
 }
-function onWaitGo() { S.T.click = performance.now(); enterQueue(); }
+function onWaitGo() { S.T.click = performance.now(); S.date = null; renderCal(); show('p-date'); }
+/* 날짜·회차 선택 (달력) */
+function renderCal() {
+  const first = new Date(2027, 0, 1).getDay(); let h = '';
+  const cells = [];
+  for (let i = first - 1; i >= 0; i--) cells.push({ d: 31 - i, out: true });
+  for (let d = 1; d <= 31; d++) cells.push({ d });
+  for (let d = 1; cells.length % 7; d++) cells.push({ d, out: true });
+  cells.forEach((c, i) => {
+    const ok = !c.out && DATES[c.d], sun = i % 7 === 0;
+    h += `<button class="cal-d${ok ? ' ok' : ''}${sun ? ' sun' : ''}${S.date === c.d && ok ? ' sel' : ''}" ${ok ? `data-d="${c.d}"` : 'disabled'}>${c.d}</button>`;
+  });
+  $('#cal-grid').innerHTML = h;
+  $('#cal-times').innerHTML = S.date ? `<button class="time-chip">${DATES[S.date].t}</button>` : '<span class="time-hint">날짜를 선택해 주세요</span>';
+  $('#btn-date-go').disabled = !S.date;
+}
+function dateGo() {
+  if (!S.date) return;
+  S.T.date = performance.now(); enterQueue();
+}
 function exitFlow() {
   if (window.opener) { window.close(); setTimeout(() => { location.href = 'index.html'; }, 300); }
   else location.href = 'index.html';
@@ -180,7 +201,7 @@ function initSeats() {
   }, 800);
 }
 function enterSeat() {
-  initSeats(); renderOverview();
+  initSeats(); renderOverview(); $('#fb-date').textContent = dateTxt(S.date);
   $('#overview').hidden = false; $('#seatview').hidden = true;
   $('#panel-seats').hidden = false; $('#panel-price').hidden = true;
   $('#maparea').style.pointerEvents = '';
@@ -334,7 +355,7 @@ function infoDone() {
   S.T.info = performance.now();
   const L = S.sel.length, p = PRICE[SEC_BY[S.sel[0].sec].cls], t = ticketTotal(), pk = packFee() * 1;
   S.fee = FEE * L; S.pack = pk; S.total = t + S.fee + DELIV + pk;
-  $('#rd-date').textContent = '2027.01.16(토) 오후 6:00'; $('#rd-title').textContent = EVENT;
+  $('#rd-date').textContent = `2027.01.${S.date}(${DATES[S.date].w}) 오후 ${DATES[S.date].ap.replace(' PM', '')}`; $('#rd-title').textContent = EVENT;
   $('#rd-cls').textContent = SEC_BY[S.sel[0].sec].cls + '석 ' + L;
   $('#rd-seats').innerHTML = S.sel.map(seatLabel).join('<br>');
   const lines = []; if (S.pc.n) lines.push(...Array(S.pc.n).fill('일반 ' + won(p))); if (S.pc.s) lines.push(...Array(S.pc.s).fill('수험생할인 ' + won(Math.round(p * .7))));
@@ -370,12 +391,12 @@ function complete() {
   $('#rs-total').textContent = total.toFixed(2) + '초';
   $('#rs-best').textContent = isBest ? '🏆 새 최고 기록!' : `최고 기록 ${old.toFixed(2)}초`;
   $('#rs-tbl').innerHTML = [
-    ['예매하기 누르기 (오픈 후)', sec(T.open, T.click)], ['대기열 통과', sec(T.click, T.queue)], ['보안문자 입력', sec(T.capStart, T.cap)],
+    ['예매하기 누르기 (오픈 후)', sec(T.open, T.click)], ['날짜 선택', sec(T.click, T.date)], ['대기열 통과', sec(T.date, T.queue)], ['보안문자 입력', sec(T.capStart, T.cap)],
     ['좌석 고르기', sec(T.cap, T.seat)], ['가격 선택', sec(T.seat, T.price)], ['정보 입력·약관', sec(T.price, T.info)], ['결제', sec(T.info, T.pay)]
   ].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
   const sel = S.sel, cls = SEC_BY[sel[0].sec].cls;
   const together = sel.length > 1 && sel.every(x => x.sec === sel[0].sec && x.r === sel[0].r) && Math.max(...sel.map(x => x.c)) - Math.min(...sel.map(x => x.c)) === sel.length - 1;
-  $('#rs-seat').innerHTML = `${cls}석 ${sel.length}매 (${DIFF[S.diff].label})<br>${sel.map(seatLabel).join(' · ')}<br>` + (sel.length > 1 ? (together ? '✅ 연석(붙은 자리) 성공!' : '연석은 아니에요. 붙은 자리를 노려 봐요!') : '');
+  $('#rs-seat').innerHTML = `${dateTxt(S.date)} · ${S.date === S.want ? '희망 날짜 ✅' : `희망 날짜(${S.want}일)와 달라요 ⚠️`}<br>${cls}석 ${sel.length}매 (${DIFF[S.diff].label})<br>${sel.map(seatLabel).join(' · ')}<br>` + (sel.length > 1 ? (together ? '✅ 연석(붙은 자리) 성공!' : '연석은 아니에요. 붙은 자리를 노려 봐요!') : '');
   show('p-result');
 }
 
@@ -383,9 +404,12 @@ function complete() {
 function init() {
   $$('.ver').forEach(e => e.textContent = VERSION);
   resetState(); renderHome();
-  if (FLOW) { const q = new URLSearchParams(location.search); S.diff = DIFF[q.get('d')] ? q.get('d') : 'normal'; S.count = Math.min(4, Math.max(1, +q.get('n') || 2)); S.openAt = +q.get('t') || Date.now(); enterWait(); }
+  if (FLOW) { const q = new URLSearchParams(location.search); S.diff = DIFF[q.get('d')] ? q.get('d') : 'normal'; S.count = Math.min(4, Math.max(1, +q.get('n') || 2)); S.want = DATES[+q.get('w')] ? +q.get('w') : 16; S.openAt = +q.get('t') || Date.now(); enterWait(); }
   else show('p-home');
-  seg('#seg-diff', 'diff', false); seg('#seg-count', 'count', true); seg('#seg-sec', 'openSec', true);
+  seg('#seg-diff', 'diff', false); seg('#seg-count', 'count', true); seg('#seg-sec', 'openSec', true); seg('#seg-date', 'want', true);
+  $('#cal-grid').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { S.date = +b.dataset.d; renderCal(); } });
+  $('#cal-prev').onclick = $('#cal-next').onclick = () => toast('공연일이 있는 달만 볼 수 있어요');
+  $('#btn-date-go').onclick = dateGo;
   $('#btn-start').onclick = startPractice;
   $('#btn-cancel').onclick = goHome;
   $('#btn-book').onclick = onBook;

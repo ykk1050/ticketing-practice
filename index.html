@@ -52,6 +52,10 @@
           <div class="seg" id="seg-count">
             <button data-v="1">1매</button><button data-v="2" class="on">2매</button><button data-v="3">3매</button><button data-v="4">4매</button>
           </div></div>
+        <div class="set-row"><label>희망 날짜 (1월)</label>
+          <div class="seg" id="seg-date">
+            <button data-v="15">15일(금)</button><button data-v="16" class="on">16일(토)</button><button data-v="17">17일(일)</button>
+          </div></div>
         <div class="set-row"><label>오픈까지</label>
           <div class="seg" id="seg-sec">
             <button data-v="5" class="on">5초</button><button data-v="10">10초</button><button data-v="30">30초</button>
@@ -74,6 +78,19 @@
     <p id="w-title"></p>
     <div class="wait-box" id="w-time">남은시간 <b>0:00</b></div>
     <button class="btn-primary" id="btn-wait" hidden>예매하기</button>
+  </div>
+</section>
+
+<!-- 날짜·회차 선택 -->
+<section class="page center" id="p-date">
+  <div class="cal-card">
+    <div class="cal-head"><button id="cal-prev" aria-label="이전 달">‹</button><b>2027.01</b><button id="cal-next" aria-label="다음 달" class="dim">›</button></div>
+    <div class="cal-week"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <hr>
+    <div id="cal-times" class="cal-times"></div>
+    <div class="cal-note">잔여석이 안내되지 않는 상품이에요.</div>
+    <button class="btn-primary" id="btn-date-go" disabled>예매하기</button>
   </div>
 </section>
 

@@ -190,3 +190,18 @@ h1{font-size:23px;margin:18px 0 12px}
 .wait p{font-size:14px;margin:0 0 30px}
 .wait-box{background:#f0f1f5;border-radius:16px;min-height:52px;display:flex;align-items:center;justify-content:center;gap:6px;color:#777;font-weight:700;font-size:16px}
 .wait-box b{font-variant-numeric:tabular-nums}
+
+.cal-card{width:min(380px,94%);background:#fff;border:1px solid var(--line);border-radius:26px;padding:20px 22px;max-height:100%;overflow:auto}
+.cal-head{display:flex;align-items:center;justify-content:center;gap:22px;margin-bottom:8px}.cal-head b{font-size:18px;min-width:90px;text-align:center}
+.cal-head button{width:44px;height:44px;border:0;background:none;font-size:26px}.cal-head .dim{color:#ccc}
+.cal-week,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.cal-week span{padding:8px 0;font-size:13px}.cal-week .sun{color:#e5484d}
+.cal-d{height:48px;border:0;background:none;font-size:16px;color:#d4d6de;border-radius:50%;margin:2px auto;width:48px}
+.cal-d.sun{color:#f5c3c6}
+.cal-d.ok{color:#1d1d22;font-weight:700}.cal-d.ok.sun{color:#d11}
+.cal-d.sel{background:var(--pri);color:#fff!important}
+.cal-d:disabled{cursor:default}
+.cal-times{min-height:56px;display:flex;align-items:center}
+.time-chip{min-width:150px;min-height:52px;border:1px solid var(--pri);background:#fff;color:var(--pri);border-radius:14px;font-weight:700;font-size:15px}
+.time-hint{color:var(--gray);font-size:14px}
+.cal-note{background:#f6f7ff;border-radius:8px;padding:10px;text-align:center;font-size:13px;font-weight:700;margin:12px 0}

@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v1.006';
+const VERSION = 'v1.007';
 const EVENT = '2027 SAMPLE TOUR CONCERT 〈PRACTICE〉 in 가상 아레나';
 const DATES = { 1: { w: '금', t: '18:00', ap: '6:00 PM' }, 2: { w: '토', t: '17:00', ap: '5:00 PM' }, 3: { w: '일', t: '17:00', ap: '5:00 PM' } };
 const dateTxt = d => `27.01.${String(d).padStart(2, "0")}(${DATES[d].w}) ${DATES[d].ap}`;
@@ -73,7 +73,6 @@ SECS.forEach(s => {
 });
 const seatLabel = s => `${s.sec}구역 ${s.r}열 ${s.c}번`;
 
-const FLOW = new URLSearchParams(location.search).get('flow') === '1';
 /* ---------- 상태 ---------- */
 let S = {};
 function resetState() {
@@ -102,6 +101,7 @@ function renderHome() {
   $$('#seg-sec button').forEach(x => x.classList.toggle('on', +x.dataset.v === S.openSec));
 }
 function goHome() {
+  document.title = '티켓팅 연습장';
   resetState();
   $('#btn-clock').hidden = true; $('#btn-book').classList.remove('go');
   $('#bk-title').textContent = '오픈 예정'; $('#bk-desc').textContent = '아래에서 연습을 설정하고 시작해 보세요.';
@@ -143,23 +143,14 @@ function openClock() {
 function onBook() {
   if (!S.openAt) return toast('먼저 아래에서 “연습 시작”을 눌러 주세요');
   if (!S.opened) return;
-  const url = `index.html?flow=1&d=${S.diff}&n=${S.count}&w=${S.want}&t=${S.openAt}`;
-  if (S.win && !S.win.closed) { S.win.focus(); return; }
-  S.win = window.open(url, 'tkp_booking', 'popup,width=1100,height=800');
-  if (!S.win) { location.href = url + '&nw=1'; return; }   // 새 창이 막히면 같은 창에서 연다
-  clearInterval(S.cd);
-  S.cd = setInterval(() => { if (S.win.closed) { clearInterval(S.cd); goHome(); } }, 500);
+  startFlow();
 }
-/* 새 창 안: 바로 대기열로 들어간다 */
+/* 같은 창에서 바로 대기열로 들어간다 */
 function startFlow() {
   document.title = '예매 · 티켓팅 연습장';
   S.T.open = performance.now() - Math.max(0, Date.now() - S.openAt);
   S.T.click = performance.now();
   enterQueue();
-}
-function exitFlow() {
-  if (window.opener) { window.close(); setTimeout(() => { location.href = 'index.html'; }, 300); }
-  else location.href = 'index.html';
 }
 /* 날짜·회차 선택 (달력) */
 function renderCal() {
@@ -179,10 +170,6 @@ function renderCal() {
 function dateGo() {
   if (!S.date) return;
   S.T.date = performance.now(); enterSeat();
-}
-function exitFlow() {
-  if (window.opener) { window.close(); setTimeout(() => { location.href = 'index.html'; }, 300); }
-  else location.href = 'index.html';
 }
 
 /* ---------- 대기열 ---------- */
@@ -263,7 +250,7 @@ function renderOverview() {
 }
 function openSection(id) {
   if (remain(id) === 0) return toast('매진된 구역이에요');
-  S.sec = id; S.zoom = 40;
+  S.sec = id; S.zoom = 18;
   $('#overview').hidden = true; $('#seatview').hidden = false;
   renderGrid();
 }
@@ -438,8 +425,7 @@ function complete() {
 function init() {
   $$('.ver').forEach(e => e.textContent = VERSION);
   resetState(); renderHome();
-  if (FLOW) { const q = new URLSearchParams(location.search); S.diff = DIFF[q.get('d')] ? q.get('d') : 'normal'; S.count = Math.min(4, Math.max(1, +q.get('n') || 2)); S.want = DATES[+q.get('w')] ? +q.get('w') : 2; S.openAt = +q.get('t') || Date.now(); startFlow(); if (q.get('nw')) setTimeout(() => toast('새 창이 막혀서 이 창에서 열렸어요. 주소창 옆에서 팝업을 허용하면 새 창으로 열려요.'), 400); }
-  else show('p-home');
+  show('p-home');
   seg('#seg-diff', 'diff', false); seg('#seg-count', 'count', true); seg('#seg-sec', 'openSec', true); seg('#seg-date', 'want', true);
   $('#cal-grid').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { S.date = +b.dataset.d; renderCal(); } });
   $('#cal-prev').onclick = $('#cal-next').onclick = () => toast('공연일이 있는 달만 볼 수 있어요');
@@ -447,13 +433,13 @@ function init() {
   $('#btn-start').onclick = startPractice;
   $('#btn-cancel').onclick = goHome;
   $('#btn-book').onclick = onBook;
-  $('#btn-quit').onclick = () => { if (confirm('연습을 그만할까요?')) FLOW ? exitFlow() : goHome(); };
-  $('#btn-again').onclick = () => FLOW ? exitFlow() : goHome(); $('#btn-retry').onclick = $('#btn-again').onclick;
+  $('#btn-quit').onclick = () => { if (confirm('연습을 그만할까요?')) goHome(); };
+  $('#btn-again').onclick = () => goHome(); $('#btn-retry').onclick = $('#btn-again').onclick;
   $('#btn-clock').onclick = openClock;
   $('#map-svg').addEventListener('click', e => { const g = e.target.closest('.sec'); if (g) openSection(g.dataset.id); });
   $('#btn-sv-back').onclick = () => { $('#seatview').hidden = true; $('#overview').hidden = false; S.sec = null; renderOverview(); };
-  $('#z-in').onclick = () => { S.zoom = Math.min(60, S.zoom + 8); renderGrid(); };
-  $('#z-out').onclick = () => { S.zoom = Math.max(26, S.zoom - 8); renderGrid(); };
+  $('#z-in').onclick = () => { S.zoom = Math.min(54, S.zoom + 6); renderGrid(); };
+  $('#z-out').onclick = () => { S.zoom = Math.max(12, S.zoom - 6); renderGrid(); };
   $('#grid').addEventListener('click', e => { const b = e.target.closest('.s'); if (b && b.dataset.id) clickSeat(b); });
   $('#sel-list').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) removeSeat(b.dataset.rm); });
   $('#btn-clear').onclick = () => [...S.sel].forEach(x => removeSeat(x.id));

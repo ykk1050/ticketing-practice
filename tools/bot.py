@@ -27,11 +27,9 @@ with sync_playwright() as p:
         assert pg.locator('#btn-book.go').count() == 0
         pg.wait_for_selector('#btn-book.go', timeout=9000)
         print(name, 'clock at open:', clock.inner_text('#t'))
-        with pg.expect_popup() as pop:
-            pg.click('#btn-book')
+        pg.click('#btn-book')
+        assert not pg.context.pages[1:] or all('clock' in q.url for q in pg.context.pages[1:])
         home = pg
-        pg = pop.value
-        pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.wait_for_selector('#p-date.on', timeout=9000)
         pg.click('.cal-d[data-d="2"]')
         pg.screenshot(path=f'{root}/tools/shot_{name}_0date.png')

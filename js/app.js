@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v1.007';
+const VERSION = 'v1.008';
 const EVENT = '2027 SAMPLE TOUR CONCERT 〈PRACTICE〉 in 가상 아레나';
 const DATES = { 1: { w: '금', t: '18:00', ap: '6:00 PM' }, 2: { w: '토', t: '17:00', ap: '5:00 PM' }, 3: { w: '일', t: '17:00', ap: '5:00 PM' } };
 const dateTxt = d => `27.01.${String(d).padStart(2, "0")}(${DATES[d].w}) ${DATES[d].ap}`;
@@ -214,15 +214,13 @@ function sellDown() {
     const a = S.order[S.sold++];
     if (S.sel.some(x => x.id === a.id)) continue;      // 내가 잡은 좌석은 지켜진다
     S.taken.add(a.id); S.cnt[a.sec]--;
-    if (S.sec === a.sec && !$('#seatview').hidden) {
-      const b = $(`#grid .s[data-id="${a.id}"]`);
-      if (b) { b.classList.remove('free'); b.classList.add('taken'); b.setAttribute('aria-label', '선택 불가'); }
-    }
+    const el = S.els && S.els[a.id];
+    if (el) { el.classList.remove('free'); el.classList.add('taken'); el.setAttribute('aria-label', '선택 불가'); }
   }
   $$('#map-svg .sec').forEach(g => g.classList.toggle('sold', S.cnt[g.dataset.id] === 0));
 }
 function enterSeat() {
-  initSeats(); renderOverview(); $('#fb-date').textContent = dateTxt(S.date);
+  initSeats(); buildCanvas(); renderOverview(); $('#fb-date').textContent = dateTxt(S.date);
   $('#overview').hidden = false; $('#seatview').hidden = true;
   $('#panel-seats').hidden = false; $('#panel-price').hidden = true;
   $('#maparea').style.pointerEvents = '';
@@ -248,38 +246,69 @@ function renderOverview() {
   });
   $('#map-svg').innerHTML = h;
 }
+const PITCH = 12;                       // 좌석 한 칸(px). 실제 예매처럼 점이 아주 작다
+function buildCanvas() {
+  const K = 3;                           // 전체 좌석도 좌표 -> 좌석판 좌표 배율
+  const cards = SECS.map(s => {
+    const pts = s.pts.split(' ').map(q => q.split(',').map(Number));
+    const cx = (Math.min(...pts.map(q => q[0])) + Math.max(...pts.map(q => q[0]))) / 2 * K;
+    const cy = (Math.min(...pts.map(q => q[1])) + Math.max(...pts.map(q => q[1]))) / 2 * K;
+    return { s, cx, cy, w: s.cols * PITCH + 46, h: s.rows * PITCH + 66 };
+  });
+  const minX = Math.min(...cards.map(c => c.cx - c.w / 2)), maxX = Math.max(...cards.map(c => c.cx + c.w / 2));
+  const minY = Math.min(...cards.map(c => c.cy - c.h / 2)), maxY = Math.max(...cards.map(c => c.cy + c.h / 2));
+  const PAD = 50, TOP = 120;
+  S.cw = maxX - minX + PAD * 2; S.ch = maxY - minY + PAD * 2 + TOP;
+  S.cards = {};
+  let h = `<div class="cv-stage" style="left:${S.cw * .25}px;width:${S.cw * .5}px">STAGE</div>`;
+  S.els = {};
+  cards.forEach(c => {
+    const s = c.s, left = c.cx - c.w / 2 - minX + PAD, top = c.cy - c.h / 2 - minY + PAD + TOP;
+    S.cards[s.id] = { x: left + c.w / 2, y: top + c.h / 2 };
+    const cls = s.cls === 'VIP' ? 'vip' : 'r';
+    let g = '';
+    for (let r = 1; r <= s.rows; r++) {
+      g += `<div class="srow"><span class="rl">${r}</span>`;
+      for (let col = 1; col <= s.cols; col++) {
+        if (!exists(s.id, r, col)) { g += '<span class="s gap"></span>'; continue; }
+        const id = `${s.id}-${r}-${col}`;
+        g += `<button class="s ${S.taken.has(id) ? 'taken' : 'free'} ${cls}" data-id="${id}" data-sec="${s.id}" data-r="${r}" data-c="${col}" aria-label="${s.id}구역 ${r}열 ${col}번"></button>`;
+      }
+      g += '</div>';
+    }
+    h += `<div class="cs" style="left:${left}px;top:${top}px;width:${c.w}px;height:${c.h}px"><div class="cs-t">${s.id}</div><div class="cs-g">${g}</div></div>`;
+  });
+  h += `<div class="cv-note" style="left:${S.cw * .5}px;top:${S.cards['A'].y - 190}px">*A~F구역은 단차가 있는 계단식 좌석(가변석)입니다.</div>`;
+  S.z = 1;
+  $('#sv-canvas').innerHTML = h;
+  $('#sv-canvas').style.width = S.cw + 'px'; $('#sv-canvas').style.height = S.ch + 'px';
+  applyZoom(1, 0, 0);
+  $$('#sv-canvas .s[data-id]').forEach(e => { S.els[e.dataset.id] = e; });
+}
+function applyZoom(z, fx, fy) {
+  const sc = $('#sv-scroll'); z = Math.max(.35, Math.min(3.2, z));
+  const old = S.z || 1, ax = (sc.scrollLeft + fx) / old, ay = (sc.scrollTop + fy) / old;
+  S.z = z;
+  $('#sv-space').style.width = S.cw * z + 'px'; $('#sv-space').style.height = S.ch * z + 'px';
+  $('#sv-canvas').style.transform = `scale(${z})`;
+  sc.scrollLeft = ax * z - fx; sc.scrollTop = ay * z - fy;
+}
 function openSection(id) {
   if (remain(id) === 0) return toast('매진된 구역이에요');
-  S.sec = id; S.zoom = 18;
+  S.sec = id;
   $('#overview').hidden = true; $('#seatview').hidden = false;
-  renderGrid();
-}
-function renderGrid() {
-  const s = SEC_BY[S.sec];
-  $('#sv-title').textContent = `${s.id}구역 · ${s.cls}석 ${won(PRICE[s.cls])}`;
-  document.documentElement.style.setProperty('--cell', S.zoom + 'px');
-  const cls = s.cls === 'VIP' ? 'vip' : 'r';
-  let h = '';
-  for (let r = 1; r <= s.rows; r++) {
-    h += `<div class="srow"><span class="rl">${r}</span>`;
-    for (let c = 1; c <= s.cols; c++) {
-      if (!exists(s.id, r, c)) { h += '<span class="s gap"></span>'; continue; }
-      const id = `${s.id}-${r}-${c}`;
-      const st = S.sel.some(x => x.id === id) ? 'mine' : S.taken.has(id) ? 'taken' : 'free';
-      h += `<button class="s ${st} ${cls}" data-id="${id}" data-r="${r}" data-c="${c}" aria-label="${r}열 ${c}번 ${st === 'taken' ? '선택 불가' : ''}"></button>`;
-    }
-    h += '</div>';
-  }
-  $('#grid').innerHTML = h;
+  const sc = $('#sv-scroll'); applyZoom(1, 0, 0);
+  sc.scrollLeft = S.cards[id].x - sc.clientWidth / 2; sc.scrollTop = S.cards[id].y - sc.clientHeight / 2;
+  if (!S.tipShown) { S.tipShown = true; toast('+ − 버튼이나 두 손가락으로 확대·축소, 밀어서 이동해요'); }
 }
 function clickSeat(btn) {
-  const id = btn.dataset.id; const r = +btn.dataset.r, c = +btn.dataset.c;
+  const id = btn.dataset.id, sec = btn.dataset.sec, r = +btn.dataset.r, c = +btn.dataset.c;
   const at = S.sel.findIndex(x => x.id === id);
   if (at >= 0) { S.sel.splice(at, 1); btn.classList.remove('mine'); btn.classList.add('free'); return renderSel(); }
   if (S.taken.has(id)) return toast('이미 선택된 좌석입니다');
   if (S.sel.length >= S.count) return toast(`최대 ${S.count}매까지 선택할 수 있어요`);
-  if (S.sel.length && SEC_BY[S.sel[0].sec].cls !== SEC_BY[S.sec].cls) return toast('같은 등급 좌석만 함께 선택할 수 있어요');
-  S.sel.push({ sec: S.sec, r, c, id });
+  if (S.sel.length && SEC_BY[S.sel[0].sec].cls !== SEC_BY[sec].cls) return toast('같은 등급 좌석만 함께 선택할 수 있어요');
+  S.sel.push({ sec, r, c, id });
   btn.classList.remove('free'); btn.classList.add('mine');
   renderSel();
 }
@@ -293,7 +322,7 @@ function renderSel() {
 }
 function removeSeat(id) {
   S.sel = S.sel.filter(x => x.id !== id); renderSel();
-  const b = $(`#grid .s[data-id="${id}"]`); if (b) { b.classList.remove('mine'); b.classList.add(S.taken.has(id) ? 'taken' : 'free'); }
+  const b = S.els && S.els[id]; if (b) { b.classList.remove('mine'); b.classList.add(S.taken.has(id) ? 'taken' : 'free'); }
 }
 
 /* ---------- 캡차 ---------- */
@@ -438,9 +467,30 @@ function init() {
   $('#btn-clock').onclick = openClock;
   $('#map-svg').addEventListener('click', e => { const g = e.target.closest('.sec'); if (g) openSection(g.dataset.id); });
   $('#btn-sv-back').onclick = () => { $('#seatview').hidden = true; $('#overview').hidden = false; S.sec = null; renderOverview(); };
-  $('#z-in').onclick = () => { S.zoom = Math.min(54, S.zoom + 6); renderGrid(); };
-  $('#z-out').onclick = () => { S.zoom = Math.max(12, S.zoom - 6); renderGrid(); };
-  $('#grid').addEventListener('click', e => { const b = e.target.closest('.s'); if (b && b.dataset.id) clickSeat(b); });
+  const sc = $('#sv-scroll');
+  $('#z-in').onclick = () => applyZoom(S.z * 1.3, sc.clientWidth / 2, sc.clientHeight / 2);
+  $('#z-out').onclick = () => applyZoom(S.z / 1.3, sc.clientWidth / 2, sc.clientHeight / 2);
+  $('#z-ref').onclick = () => toast('좌석 현황을 새로고침했어요');
+  $('#sv-canvas').addEventListener('click', e => { if (S.dragged) return; const b = e.target.closest('.s'); if (b && b.dataset.id) clickSeat(b); });
+  // 마우스로 끌어서 이동
+  let dr = null;
+  sc.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) dr = { x: e.clientX, y: e.clientY, l: sc.scrollLeft, t: sc.scrollTop, m: false }; });
+  sc.addEventListener('pointermove', e => {
+    if (!dr) return; const dx = e.clientX - dr.x, dy = e.clientY - dr.y;
+    if (!dr.m && Math.hypot(dx, dy) > 6) dr.m = true;
+    if (dr.m) { sc.scrollLeft = dr.l - dx; sc.scrollTop = dr.t - dy; }
+  });
+  window.addEventListener('pointerup', () => { if (dr && dr.m) { S.dragged = true; setTimeout(() => { S.dragged = false; }, 60); } dr = null; });
+  // 두 손가락으로 확대·축소
+  let pin = null;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  sc.addEventListener('touchstart', e => { if (e.touches.length === 2) pin = { d: dist(e.touches), z: S.z }; }, { passive: true });
+  sc.addEventListener('touchmove', e => {
+    if (!pin || e.touches.length !== 2) return; e.preventDefault();
+    const r = sc.getBoundingClientRect();
+    applyZoom(pin.z * dist(e.touches) / pin.d, (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top);
+  }, { passive: false });
+  sc.addEventListener('touchend', e => { if (e.touches.length < 2) pin = null; });
   $('#sel-list').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) removeSeat(b.dataset.rm); });
   $('#btn-clear').onclick = () => [...S.sel].forEach(x => removeSeat(x.id));
   $('#btn-seat-done').onclick = seatsDone;

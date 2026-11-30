@@ -97,10 +97,12 @@
       <div class="legend"><span><i class="vip"></i>VIP석 198,000원</span><span><i class="rr"></i>R석 165,000원</span></div>
       <p class="ov-hint">구역을 눌러 좌석을 확인하세요</p></div></div>
     <div id="seatview" class="seatview" hidden>
-      <div class="sv-bar"><button class="btn-back" id="btn-sv-back">← 전체 좌석도</button><b id="sv-title"></b>
-        <span class="sv-zoom"><button id="z-out" aria-label="축소">−</button><button id="z-in" aria-label="확대">+</button></span></div>
-      <div class="sv-scroll"><div class="stage-bar">STAGE 방향</div><div id="grid" class="grid"></div></div>
-      <div class="sv-legend"><span><i class="s free"></i>선택 가능</span><span><i class="s taken"></i>선택 불가</span><span><i class="s mine"></i>내 좌석</span></div>
+      <div class="sv-scroll" id="sv-scroll"><div id="sv-space"><div id="sv-canvas"></div></div></div>
+      <div class="sv-ctrl">
+        <button id="z-ref" aria-label="새로고침">↻</button>
+        <div class="zgrp"><button id="z-in" aria-label="확대">+</button><button id="z-out" aria-label="축소">−</button></div>
+        <button id="btn-sv-back" aria-label="전체 좌석도로">⤡</button>
+      </div>
     </div>
   </div>
   <aside class="panel">

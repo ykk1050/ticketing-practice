@@ -202,3 +202,25 @@ h1{font-size:23px;margin:18px 0 12px}
 .s.mine::before{width:90%;height:90%;box-shadow:0 0 0 4px #38c92866,0 0 0 8px #38c92830}
 .rl{width:22px;font-size:9px;padding-right:4px}
 .srow{margin:0}
+
+/* 좌석판: 구역마다 흰 카드, 점은 작게 */
+.seatview{position:relative}
+.sv-scroll{padding:0;touch-action:pan-x pan-y;cursor:grab;overflow:auto}
+#sv-space{position:relative}
+#sv-canvas{position:absolute;left:0;top:0;transform-origin:0 0;--cell:12px;background:#eceef2}
+.cv-stage{position:absolute;top:40px;height:56px;background:#cbced8;color:#fff;font-weight:800;font-size:26px;display:flex;align-items:center;justify-content:center;border-radius:6px}
+.cs{position:absolute;background:#fff;border-radius:10px}
+.cs-t{text-align:center;font-size:30px;font-weight:800;color:#666;height:44px;line-height:52px}
+.cs-g{padding:8px 12px 0 10px}
+.cv-note{position:absolute;transform:translateX(-50%);font-size:24px;font-weight:700;color:#777;white-space:nowrap}
+.srow{height:var(--cell)}
+.s.free.vip::before{background:#a597f5;border-color:#7d6ce8}
+.s.free.r::before{background:#6fe05a;border-color:#3cc22a}
+.s.taken::before{background:#e6e7ee;border-color:#e6e7ee}
+.s.mine{z-index:3}
+.s.mine::before{box-shadow:none;width:68%;height:68%;background:#2bb01a;border-color:#1e8a12}
+.s.mine::after{content:"";position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;border:3px solid #35c91f;border-radius:50%;background:#7be86855;pointer-events:none}
+.sv-ctrl{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;z-index:4}
+.sv-ctrl button{width:48px;height:48px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:22px;box-shadow:0 2px 8px #0002}
+.zgrp{display:flex;flex-direction:column;border-radius:12px;box-shadow:0 2px 8px #0002}
+.zgrp button{box-shadow:none;border-radius:0}.zgrp button:first-child{border-radius:12px 12px 0 0;border-bottom:0}.zgrp button:last-child{border-radius:0 0 12px 12px}
